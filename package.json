@@ -7,7 +7,8 @@
     "dev": "concurrently -k -n API,WEB -c cyan,magenta \"node --watch server/index.js\" \"npx vite\"",
     "dev:server": "node --watch server/index.js",
     "dev:client": "npx vite",
-    "build": "npx vite build",
+    "build": "vite build",
+    "_build": "npx vite build",
     "start": "node server/index.js"
   },
   "dependencies": {
