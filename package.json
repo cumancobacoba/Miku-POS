@@ -1,6 +1,10 @@
 {
   "name": "miku-pos",
   "version": "1.0.0",
+  "engines": {
+    "node": "20.x",
+    "npm": "10.x"
+  },
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,6 +13,9 @@
     "dev:client": "npx vite",
     "build": "npx --yes vite build",
     "start": "node server/index.js"
+  },
+  "allowScripts": {
+    "esbuild": true
   },
   "dependencies": {
     "express": "^4.21.2",
