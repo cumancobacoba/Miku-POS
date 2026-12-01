@@ -136,7 +136,7 @@ export function App() {
   ].filter((item) => !item.ownerOnly || user.role === 'owner');
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 flex">
+    <div className="min-h-dvh bg-white text-slate-900 flex">
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div
@@ -216,7 +216,7 @@ export function App() {
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-screen">
+      <div className="flex-1 flex flex-col min-w-0 min-h-dvh">
         {/* Top Bar */}
         <header className="no-print h-16 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between shrink-0 sticky top-0 z-20">
           <div className="flex items-center gap-3">

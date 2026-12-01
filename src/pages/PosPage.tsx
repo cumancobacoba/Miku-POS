@@ -16,6 +16,10 @@ import {
   Users,
   X,
   Printer,
+  ChevronUp,
+  ChevronDown,
+  PanelRightClose,
+  PanelRightOpen,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -77,6 +81,8 @@ export const PosPage: React.FC<PosPageProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
   const [receiptMode, setReceiptMode] = useState<'invoice' | 'kitchen'>('invoice');
+  const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [desktopCartMinimized, setDesktopCartMinimized] = useState(false);
 
   const loadData = async () => {
     const [catData, tblData] = await Promise.all([
@@ -264,6 +270,7 @@ export const PosPage: React.FC<PosPageProps> = ({
     setOrderDiscountType('none');
     setOrderDiscountValue(0);
     setOrderNotes('');
+    setMobileCartOpen(false);
   };
 
   const submitOrder = async (payNow: boolean) => {
@@ -341,31 +348,52 @@ export const PosPage: React.FC<PosPageProps> = ({
   }, [totals.grandTotal]);
 
   const qrisPayload = `00020101021226580014ID.CO.QRIS.WWW0215${settings.qris_nmid || 'ID1026008812345'}520458125303360540${totals.grandTotal}5802ID5915${settings.qris_merchant_name || 'MIKU MIE PEDAS'}6304MIKU`;
+  const totalQty = useMemo(() => cart.reduce((s, it) => s + it.quantity, 0), [cart]);
 
   return (
-    <div className="h-[calc(100vh-64px)] flex flex-col lg:flex-row bg-slate-50/40 overflow-hidden">
+    <div className="h-[calc(100dvh-64px)] flex flex-col lg:flex-row bg-slate-50/40 overflow-hidden relative">
       {/* LEFT: Menu Catalog */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden p-4 lg:p-5">
+      <div
+        className={`${
+          mobileCartOpen ? 'hidden lg:flex' : 'flex'
+        } flex-1 flex-col min-w-0 min-h-0 overflow-hidden p-3 sm:p-4 lg:p-5`}
+      >
         {/* Search & Categories */}
-        <div className="space-y-3 shrink-0">
-          <div className="flex items-center gap-3">
+        <div className="space-y-2.5 sm:space-y-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 ref={searchInputRef}
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari Mie Pedas, Dimsum, atau SKU... (Tekan '/')"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#12DAE5] focus:ring-2 focus:ring-[#12DAE5]/20"
+                className="w-full pl-9 sm:pl-10 pr-3 sm:pr-4 py-2 sm:py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:border-[#12DAE5] focus:ring-2 focus:ring-[#12DAE5]/20"
               />
             </div>
+            {desktopCartMinimized && (
+              <button
+                type="button"
+                onClick={() => setDesktopCartMinimized(false)}
+                className="hidden lg:flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#12DAE5] hover:bg-[#0cbcc6] text-slate-950 text-xs font-extrabold shadow-sm shrink-0 transition"
+                title="Tampilkan Panel Keranjang"
+              >
+                <PanelRightOpen className="w-4 h-4" />
+                <span>Keranjang ({totalQty})</span>
+                {cart.length > 0 && (
+                  <span className="font-mono-num px-1.5 py-0.5 rounded-md bg-white/80 text-[11px]">
+                    {formatRp(totals.grandTotal)}
+                  </span>
+                )}
+              </button>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1">
             <button
               onClick={() => setSelectedCatId('all')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition border ${
+              className={`px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs font-bold whitespace-nowrap transition border ${
                 selectedCatId === 'all'
                   ? 'bg-[#12DAE5] border-[#12DAE5] text-slate-950 shadow-2xs'
                   : 'bg-white border-slate-200 text-slate-600 hover:border-[#12DAE5]/60'
@@ -377,7 +405,7 @@ export const PosPage: React.FC<PosPageProps> = ({
               <button
                 key={cat.id}
                 onClick={() => setSelectedCatId(cat.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition border flex items-center gap-1.5 ${
+                className={`px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs font-bold whitespace-nowrap transition border flex items-center gap-1.5 ${
                   selectedCatId === cat.id
                     ? 'bg-[#12DAE5] border-[#12DAE5] text-slate-950 shadow-2xs'
                     : 'bg-white border-slate-200 text-slate-600 hover:border-[#12DAE5]/60'
@@ -391,8 +419,14 @@ export const PosPage: React.FC<PosPageProps> = ({
         </div>
 
         {/* Product Grid */}
-        <div className="flex-1 overflow-y-auto mt-4 pr-1">
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
+        <div className="flex-1 min-h-0 overflow-y-auto mt-3 sm:mt-4 pr-0.5 sm:pr-1">
+          <div
+            className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-3 ${
+              desktopCartMinimized
+                ? 'lg:grid-cols-4 xl:grid-cols-5'
+                : 'lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'
+            }`}
+          >
             {filteredProducts.map((p) => {
               const outOfStock = !p.is_available || (p.track_stock && p.stock <= 0);
               return (
@@ -401,35 +435,35 @@ export const PosPage: React.FC<PosPageProps> = ({
                   type="button"
                   disabled={outOfStock}
                   onClick={() => handleProductClick(p)}
-                  className={`group text-left bg-white rounded-2xl border p-3.5 transition flex flex-col justify-between relative ${
+                  className={`group text-left bg-white rounded-xl sm:rounded-2xl border p-2.5 sm:p-3.5 transition flex flex-col justify-between relative ${
                     outOfStock
                       ? 'opacity-50 cursor-not-allowed border-slate-200 bg-slate-50'
                       : 'border-slate-200/90 hover:border-[#12DAE5] hover:shadow-md hover:shadow-[#12DAE5]/10 active:scale-[0.98]'
                   }`}
                 >
                   <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="w-11 h-11 rounded-2xl bg-[#E7FBFC] border border-[#12DAE5]/25 flex items-center justify-center text-2xl group-hover:scale-105 transition">
+                    <div className="flex items-start justify-between gap-1.5">
+                      <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-[#E7FBFC] border border-[#12DAE5]/25 flex items-center justify-center text-xl sm:text-2xl group-hover:scale-105 transition shrink-0">
                         {p.image_emoji}
                       </div>
                       {p.modifier_groups.length > 0 && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                        <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 leading-tight">
                           Level / Add-on
                         </span>
                       )}
                     </div>
-                    <div className="mt-3 font-bold text-slate-900 text-xs sm:text-sm leading-snug line-clamp-2">
+                    <div className="mt-2 sm:mt-3 font-bold text-slate-900 text-xs sm:text-sm leading-snug line-clamp-2">
                       {p.name}
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">{p.category_name}</div>
+                    <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 line-clamp-1">{p.category_name}</div>
                   </div>
 
-                  <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
-                    <span className="font-mono-num font-extrabold text-sm text-[#088c94]">
+                  <div className="mt-2 sm:mt-3 pt-2 border-t border-slate-100 flex items-center justify-between gap-1">
+                    <span className="font-mono-num font-extrabold text-xs sm:text-sm text-[#088c94]">
                       {formatRp(p.price)}
                     </span>
                     {outOfStock ? (
-                      <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full">
+                      <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-1.5 sm:px-2 py-0.5 rounded-full">
                         Habis
                       </span>
                     ) : p.track_stock ? (
@@ -443,30 +477,105 @@ export const PosPage: React.FC<PosPageProps> = ({
         </div>
       </div>
 
-      {/* RIGHT: Order Cart Panel */}
-      <div className="w-full lg:w-[410px] xl:w-[440px] bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col h-[50vh] lg:h-full shrink-0">
-        {/* Order Header */}
-        <div className="p-4 border-b border-slate-100 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+      {/* MOBILE & TABLET MINIMIZED CART BAR (< lg) */}
+      {!mobileCartOpen && (
+        <div className="lg:hidden shrink-0 bg-white border-t border-slate-200 px-3 py-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setMobileCartOpen(true)}
+            className="flex-1 min-w-0 flex items-center gap-2.5 text-left"
+          >
+            <div className="relative w-10 h-10 rounded-xl bg-[#E7FBFC] border border-[#12DAE5]/40 flex items-center justify-center shrink-0">
               <ShoppingCart className="w-4 h-4 text-[#099ca5]" />
-              <span className="font-extrabold text-sm text-slate-900">
+              {totalQty > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-slate-900 text-white text-[10px] font-extrabold flex items-center justify-center">
+                  {totalQty}
+                </span>
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-extrabold text-slate-900 truncate">
+                  {totalQty > 0 ? `${totalQty} Item` : 'Keranjang Kosong'}
+                </span>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 truncate">
+                  {orderType === 'dine_in' ? selectedTable?.label || 'Dine In' : 'Takeaway'}
+                </span>
+              </div>
+              <div className="font-mono-num text-sm font-extrabold text-[#088c94]">
+                {formatRp(totals.grandTotal)}
+              </div>
+            </div>
+          </button>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobileCartOpen(true)}
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold flex items-center gap-1"
+            >
+              <ChevronUp className="w-3.5 h-3.5" />
+              <span>Detail</span>
+            </button>
+            <button
+              type="button"
+              disabled={cart.length === 0 || submitting}
+              onClick={openCheckout}
+              className="px-3.5 py-2 rounded-xl bg-[#12DAE5] hover:bg-[#0cbcc6] disabled:opacity-40 text-slate-950 text-xs font-extrabold shadow-xs"
+            >
+              Bayar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* RIGHT: Order Cart Panel */}
+      <div
+        className={`${
+          mobileCartOpen ? 'flex flex-1 min-h-0 h-full' : 'hidden'
+        } ${
+          desktopCartMinimized ? 'lg:hidden' : 'lg:flex lg:flex-none lg:w-[350px] xl:w-[400px] 2xl:w-[430px] lg:h-full'
+        } w-full bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex-col shrink-0`}
+      >
+        {/* Order Header */}
+        <div className="p-3 sm:p-3.5 border-b border-slate-100 space-y-2.5 shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <ShoppingCart className="w-4 h-4 text-[#099ca5] shrink-0" />
+              <span className="font-extrabold text-sm text-slate-900 truncate">
                 {editingInvoiceNo ? `Edit ${editingInvoiceNo}` : 'Pesanan Baru'}
               </span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-mono-num font-bold px-2 py-0.5 rounded-full bg-[#E7FBFC] text-[#088c94] border border-[#12DAE5]/40">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="hidden sm:inline-block text-[10px] font-mono-num font-bold px-2 py-0.5 rounded-full bg-[#E7FBFC] text-[#088c94] border border-[#12DAE5]/40">
                 {orderType === 'dine_in' ? 'INV: MIKU-DI-...' : 'INV: MIKU-TA-...'}
               </span>
               {(cart.length > 0 || editingOrderId) && (
                 <button
                   type="button"
                   onClick={resetOrder}
-                  className="text-xs font-semibold text-rose-600 hover:underline"
+                  className="text-xs font-semibold text-rose-600 hover:underline px-1"
                 >
                   Reset
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setMobileCartOpen(false)}
+                className="lg:hidden px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1"
+                title="Minimize keranjang ke menu"
+              >
+                <ChevronDown className="w-3.5 h-3.5" />
+                <span>Menu</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDesktopCartMinimized(true)}
+                className="hidden lg:flex p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100"
+                title="Minimize panel keranjang"
+              >
+                <PanelRightClose className="w-4 h-4" />
+              </button>
             </div>
           </div>
 
@@ -547,7 +656,7 @@ export const PosPage: React.FC<PosPageProps> = ({
         </div>
 
         {/* Cart Items */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+        <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-2">
           {cart.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center text-slate-400 py-8">
               <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mb-2">
@@ -655,7 +764,7 @@ export const PosPage: React.FC<PosPageProps> = ({
         </div>
 
         {/* General Discount & Totals */}
-        <div className="p-4 border-t border-slate-200 bg-slate-50/70 space-y-3">
+        <div className="p-3 sm:p-4 border-t border-slate-200 bg-slate-50/70 space-y-2.5 shrink-0">
           {/* General Discount Row */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
@@ -833,9 +942,9 @@ export const PosPage: React.FC<PosPageProps> = ({
 
       {/* Checkout Payment Modal (Tunai & QRIS) */}
       {showCheckoutModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-3 sm:p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 shrink-0">
               <div>
                 <h3 className="font-extrabold text-slate-900">Pembayaran</h3>
                 <p className="text-xs text-slate-500">
@@ -848,7 +957,7 @@ export const PosPage: React.FC<PosPageProps> = ({
               </button>
             </div>
 
-            <div className="p-6 space-y-5">
+            <div className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto">
               <div className="p-4 rounded-2xl bg-[#E7FBFC] border border-[#12DAE5]/40 text-center">
                 <div className="text-xs font-bold text-[#088c94]">Total Tagihan</div>
                 <div className="text-3xl font-extrabold font-mono-num text-slate-900 mt-1">
