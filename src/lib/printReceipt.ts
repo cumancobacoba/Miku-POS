@@ -16,6 +16,11 @@ const SHARED_STYLES = `
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+  .receipt,
+  .receipt * {
+    color: #000 !important;
+    border-color: #000 !important;
+  }
   .receipt {
     margin: 0 auto;
     padding: 4mm 2mm;

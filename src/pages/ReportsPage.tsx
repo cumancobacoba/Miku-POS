@@ -43,11 +43,14 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ settings }) => {
   const [date, setDate] = useState(todayISO());
   const [report, setReport] = useState<DailyReportData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     setLoading(true);
+    setError('');
     api<DailyReportData>(`/reports/daily?date=${date}`)
       .then(setReport)
+      .catch((err: any) => setError(err.message || 'Gagal memuat laporan.'))
       .finally(() => setLoading(false));
   }, [date]);
 
@@ -81,8 +84,12 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ settings }) => {
         </div>
       </div>
 
-      {loading || !report ? (
+      {loading ? (
         <div className="p-12 text-center text-xs text-slate-400">Menyiapkan laporan...</div>
+      ) : error || !report ? (
+        <div className="p-8 text-center text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-2xl">
+          {error || 'Data laporan tidak tersedia.'}
+        </div>
       ) : (
         <div className="print-area bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 space-y-6 shadow-2xs">
           {/* Report Header */}

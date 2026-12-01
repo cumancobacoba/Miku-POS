@@ -3,15 +3,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+export const IS_VERCEL = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+
+const DEFAULT_DB_PATH = IS_VERCEL
+  ? path.join('/tmp', 'miku-pos.db')
+  : path.resolve(process.cwd(), 'data', 'miku-pos.db');
+
+export const DB_PATH = process.env.SQLITE_DB_PATH || DEFAULT_DB_PATH;
+const DATA_DIR = path.dirname(DB_PATH);
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
-const DB_PATH = path.join(DATA_DIR, 'miku-pos.db');
 export const db = new DatabaseSync(DB_PATH);
 
-db.exec('PRAGMA journal_mode = WAL;');
+db.exec(`PRAGMA journal_mode = ${IS_VERCEL ? 'DELETE' : 'WAL'};`);
 db.exec('PRAGMA foreign_keys = ON;');
 
 export function hashPassword(password) {
@@ -27,18 +33,33 @@ export function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(Buffer.from(original, 'hex'), Buffer.from(derived, 'hex'));
 }
 
+const jakartaPartsFmt = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Jakarta',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
+function getJakartaParts(date = new Date()) {
+  const map = {};
+  for (const part of jakartaPartsFmt.formatToParts(date)) {
+    if (part.type !== 'literal') map[part.type] = part.value;
+  }
+  return map;
+}
+
 export function localDateStr(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  const { year, month, day } = getJakartaParts(date);
+  return `${year}-${month}-${day}`;
 }
 
 export function localDateTimeStr(date = new Date()) {
-  const h = String(date.getHours()).padStart(2, '0');
-  const min = String(date.getMinutes()).padStart(2, '0');
-  const s = String(date.getSeconds()).padStart(2, '0');
-  return `${localDateStr(date)} ${h}:${min}:${s}`;
+  const { year, month, day, hour, minute, second } = getJakartaParts(date);
+  return `${year}-${month}-${day} ${hour}:${minute}:${second}`;
 }
 
 export function initSchema() {

@@ -75,16 +75,17 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
         {/* Receipt Preview Area */}
         <div className="flex-1 overflow-y-auto bg-slate-50 p-6 flex justify-center">
           <div
-            className="bg-white text-slate-900 shadow-sm border border-slate-200 rounded-lg p-5 text-xs leading-relaxed"
+            className="bg-white text-black shadow-sm border border-slate-200 rounded-lg p-5 text-xs leading-relaxed [&_*]:text-black"
             style={{
               width: paperWidth === '58mm' ? '240px' : '320px',
               fontFamily: "'Courier New', Courier, monospace",
+              color: '#000000',
             }}
           >
             {mode === 'invoice' ? (
               <>
-                <div className="text-center border-b border-dashed border-slate-300 pb-3 mb-3">
-                  <div className="text-sm font-extrabold tracking-tight text-slate-900">
+                <div className="text-center border-b border-dashed border-black pb-3 mb-3">
+                  <div className="text-sm font-extrabold tracking-tight text-black">
                     {settings.restaurant_name || 'MIKU — Mie Pedas'}
                   </div>
                   <div className="text-[11px] text-black font-bold mt-0.5">{settings.address}</div>
@@ -94,39 +95,39 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                 <div className="space-y-1 text-[11px] pb-3 mb-3">
                   <div className="flex justify-between">
                     <span className="text-black font-extrabold">No. Invoice</span>
-                    <span className="font-bold">{order.invoice_number}</span>
+                    <span className="font-bold text-black">{order.invoice_number}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-black font-extrabold">Tipe / Meja</span>
-                    <span className="font-semibold">
+                    <span className="font-semibold text-black">
                       {order.order_type === 'dine_in' ? `Dine In • ${order.table_label}` : 'Takeaway'}
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-black font-extrabold">Pelanggan</span>
-                    <span className='font-extrabold'>{order.customer_name || 'Tamu'}</span>
+                    <span className="font-extrabold text-black">{order.customer_name || 'Tamu'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-black font-extrabold">Kasir</span>
-                    <span className='font-extrabold'>{order.cashier_name}</span>
+                    <span className="font-extrabold text-black">{order.cashier_name}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-black font-extrabold">Waktu</span>
-                    <span className='font-extrabold'>{order.paid_at || order.created_at}</span>
+                    <span className="font-extrabold text-black">{order.paid_at || order.created_at}</span>
                   </div>
                 </div>
 
-                <div className="space-y-2.5 border-b border-dashed border-slate-300 pb-3 mb-3">
+                <div className="space-y-2.5 border-b border-dashed border-black pb-3 mb-3">
                   {order.items.map((item, idx) => (
                     <div key={idx}>
-                      <div className="flex justify-between font-semibold">
+                      <div className="flex justify-between font-semibold text-black">
                         <span>
                           {item.quantity}x {item.product_name}
                         </span>
                         <span>{formatRp(item.line_total)}</span>
                       </div>
                       {item.modifiers?.length > 0 && (
-                        <div className="pl-3 text-[10px] text-slate-600">
+                        <div className="pl-3 text-[10px] text-black">
                           {item.modifiers.map((m, i) => (
                             <div key={i}>
                               + {m.name} {m.price_delta > 0 ? `(${formatRp(m.price_delta)})` : ''}
@@ -135,7 +136,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                         </div>
                       )}
                       {item.discount_amount > 0 && (
-                        <div className="pl-3 text-[10px] text-emerald-700">
+                        <div className="pl-3 text-[10px] text-black">
                           Diskon item: -{formatRp(item.discount_amount)}
                         </div>
                       )}
@@ -146,13 +147,13 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                   ))}
                 </div>
 
-                <div className="space-y-1 text-[11px] border-b border-dashed border-slate-300 pb-3 mb-3">
+                <div className="space-y-1 text-[11px] border-b border-dashed border-black pb-3 mb-3">
                   <div className="flex justify-between">
                     <span>Subtotal</span>
                     <span>{formatRp(order.subtotal)}</span>
                   </div>
                   {order.order_discount_amount > 0 && (
-                    <div className="flex justify-between text-emerald-700">
+                    <div className="flex justify-between text-black">
                       <span>
                         Diskon Order
                         {order.order_discount_type === 'percent' ? ` (${order.order_discount_value}%)` : ''}
@@ -172,13 +173,13 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                       <span>{formatRp(order.service_amount)}</span>
                     </div>
                   )}
-                  <div className="flex justify-between text-sm font-extrabold pt-1 border-t border-slate-200">
+                  <div className="flex justify-between text-sm font-extrabold pt-1 border-t border-black">
                     <span>TOTAL</span>
                     <span>{formatRp(order.grand_total)}</span>
                   </div>
                 </div>
 
-                <div className="space-y-1 text-[11px] border-b border-dashed border-slate-300 pb-3 mb-3">
+                <div className="space-y-1 text-[11px] border-b border-dashed border-black pb-3 mb-3">
                   <div className="flex justify-between">
                     <span>Status</span>
                     <span className="font-bold uppercase">{order.status === 'paid' ? 'LUNAS' : order.status}</span>
@@ -210,7 +211,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                 </div>
 
                 {order.notes && (
-                  <div className="text-[10px] text-slate-600 mb-3 italic">Catatan Order: {order.notes}</div>
+                  <div className="text-[10px] text-black mb-3 italic">Catatan Order: {order.notes}</div>
                 )}
 
                 <div className="text-center text-[10px] text-black">
@@ -220,22 +221,22 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
             ) : (
               /* KITCHEN ORDER TICKET */
               <>
-                <div className="text-center border-b-2 border-slate-900 pb-2 mb-3">
+                <div className="text-center border-b-2 border-black pb-2 mb-3">
                   <div className="text-sm font-extrabold tracking-wide">*** TIKET DAPUR ***</div>
                   <div className="text-xs font-bold mt-1">
                     {order.order_type === 'dine_in' ? `DINE IN • ${order.table_label}` : 'TAKEAWAY'}
                   </div>
-                  <div className="text-[11px] text-slate-600">{order.invoice_number}</div>
+                  <div className="text-[11px] text-black">{order.invoice_number}</div>
                 </div>
 
-                <div className="flex justify-between text-[11px] border-b border-dashed border-slate-300 pb-2 mb-3">
+                <div className="flex justify-between text-[11px] border-b border-dashed border-black pb-2 mb-3">
                   <span>Pemesan: {order.customer_name || 'Tamu'}</span>
                   <span>{(order.created_at || '').slice(11, 16)}</span>
                 </div>
 
                 <div className="space-y-3">
                   {order.items.map((item, idx) => (
-                    <div key={idx} className="border-b border-dashed border-slate-200 pb-2">
+                    <div key={idx} className="border-b border-dashed border-black pb-2">
                       <div className="text-sm font-extrabold">
                         [{item.quantity}x] {item.product_name}
                       </div>
@@ -254,7 +255,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                 </div>
 
                 {order.notes && (
-                  <div className="mt-3 p-2 border border-slate-900 text-xs font-bold">
+                  <div className="mt-3 p-2 border border-black text-xs font-bold">
                     NOTE ORDER: {order.notes}
                   </div>
                 )}

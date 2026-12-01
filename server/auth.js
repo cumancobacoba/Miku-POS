@@ -1,12 +1,20 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { db } from './db.js';
+import { db, IS_VERCEL } from './db.js';
 
 const SECRET_FILE = path.resolve(process.cwd(), 'data', '.token-secret');
 
 function getSecret() {
   if (process.env.MIKU_JWT_SECRET) return process.env.MIKU_JWT_SECRET;
+  if (IS_VERCEL) {
+    // Vercel serverless filesystem is read-only; derive a deterministic secret across instances
+    // unless MIKU_JWT_SECRET is explicitly configured in Vercel Project Environment Variables.
+    return crypto
+      .createHash('sha256')
+      .update(process.env.VERCEL_PROJECT_ID || 'miku-pos-vercel-default-secret')
+      .digest('hex');
+  }
   if (fs.existsSync(SECRET_FILE)) {
     return fs.readFileSync(SECRET_FILE, 'utf8').trim();
   }

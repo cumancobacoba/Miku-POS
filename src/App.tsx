@@ -237,9 +237,13 @@ export function App() {
           <div className="flex items-center gap-2.5">
             <button
               onClick={async () => {
-                const res = await api<{ shift: Shift | null }>('/auth/shifts/current');
-                setCurrentShift(res.shift);
-                setShowShiftModal(true);
+                try {
+                  const res = await api<{ shift: Shift | null }>('/auth/shifts/current');
+                  setCurrentShift(res.shift);
+                  setShowShiftModal(true);
+                } catch (err: any) {
+                  notify(err.message || 'Gagal memuat status shift.', 'error');
+                }
               }}
               className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
                 currentShift

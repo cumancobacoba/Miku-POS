@@ -9,24 +9,42 @@ export function setToken(token: string | null) {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
-export async function api<T = any>(path: string, options: RequestInit = {}): Promise<T> {
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+
+export async function api<T = any>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
   const token = getToken();
+
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string> | undefined),
   };
+
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(`/api${path}`, {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const res = await fetch(`${API_URL}/api${normalizedPath}`, {
     ...options,
     headers,
   });
 
-  const data = await res.json().catch(() => ({}));
+  const text = await res.text();
+  let data: any = {};
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = {};
+    }
+  }
+
   if (!res.ok) {
     throw new Error(data.error || `Request gagal (${res.status})`);
   }
+
   return data as T;
 }
