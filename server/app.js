@@ -1,6 +1,7 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import { initSchema, seedIfEmpty, IS_VERCEL } from './db.js';
+import { initSchema, seedIfEmpty, IS_VERCEL, IS_TURSO } from './db.js';
 import { authRouter } from './routes/auth.js';
 import { catalogRouter } from './routes/catalog.js';
 import { tablesRouter } from './routes/tables.js';
@@ -8,16 +9,19 @@ import { ordersRouter } from './routes/orders.js';
 import { inventoryRouter } from './routes/inventory.js';
 import { reportsRouter } from './routes/reports.js';
 
-let initialized = false;
-function ensureDatabase() {
-  if (!initialized) {
-    initSchema();
-    seedIfEmpty();
-    initialized = true;
+let initPromise = null;
+export function ensureDatabase() {
+  if (!initPromise) {
+    initPromise = (async () => {
+      await initSchema();
+      await seedIfEmpty();
+    })().catch((err) => {
+      initPromise = null;
+      throw err;
+    });
   }
+  return initPromise;
 }
-
-ensureDatabase();
 
 const extraOrigins = (process.env.CORS_ORIGIN || '')
   .split(',')
@@ -46,9 +50,13 @@ app.use(
 
 app.use(express.json({ limit: '2mb' }));
 
-app.use((_req, _res, next) => {
-  ensureDatabase();
-  next();
+app.use(async (_req, _res, next) => {
+  try {
+    await ensureDatabase();
+    next();
+  } catch (err) {
+    next(err);
+  }
 });
 
 const apiRouter = express.Router();
@@ -58,7 +66,7 @@ apiRouter.get('/health', (_req, res) => {
     ok: true,
     app: 'Miku POS',
     runtime: IS_VERCEL ? 'vercel-serverless' : 'node-server',
-    storage: IS_VERCEL ? 'ephemeral-tmp-sqlite' : 'local-sqlite',
+    storage: IS_TURSO ? 'turso-libsql' : IS_VERCEL ? 'ephemeral-tmp-sqlite' : 'local-sqlite',
   });
 });
 

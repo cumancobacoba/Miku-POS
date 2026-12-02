@@ -8,8 +8,6 @@ const SECRET_FILE = path.resolve(process.cwd(), 'data', '.token-secret');
 function getSecret() {
   if (process.env.MIKU_JWT_SECRET) return process.env.MIKU_JWT_SECRET;
   if (IS_VERCEL) {
-    // Vercel serverless filesystem is read-only; derive a deterministic secret across instances
-    // unless MIKU_JWT_SECRET is explicitly configured in Vercel Project Environment Variables.
     return crypto
       .createHash('sha256')
       .update(process.env.VERCEL_PROJECT_ID || 'miku-pos-vercel-default-secret')
@@ -55,21 +53,26 @@ export function verifyToken(token) {
   }
 }
 
-export function requireAuth(req, res, next) {
-  const authHeader = req.headers.authorization || '';
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
-  const payload = verifyToken(token);
-  if (!payload) {
-    return res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir. Silakan login kembali.' });
+export async function requireAuth(req, res, next) {
+  try {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+    const payload = verifyToken(token);
+    if (!payload) {
+      return res.status(401).json({ error: 'Sesi tidak valid atau telah berakhir. Silakan login kembali.' });
+    }
+    const user = await db.get(
+      'SELECT id, username, name, role, active FROM users WHERE id = ?',
+      payload.id
+    );
+    if (!user || !user.active) {
+      return res.status(401).json({ error: 'Akun tidak aktif atau tidak ditemukan.' });
+    }
+    req.user = user;
+    next();
+  } catch (err) {
+    next(err);
   }
-  const user = db
-    .prepare('SELECT id, username, name, role, active FROM users WHERE id = ?')
-    .get(payload.id);
-  if (!user || !user.active) {
-    return res.status(401).json({ error: 'Akun tidak aktif atau tidak ditemukan.' });
-  }
-  req.user = user;
-  next();
 }
 
 export function requireOwner(req, res, next) {

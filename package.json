@@ -17,7 +17,9 @@
     "esbuild": true
   },
   "dependencies": {
+    "@libsql/client": "^0.18.0",
     "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
     "express": "^4.21.2",
     "lucide-react": "^0.469.0",
     "qrcode.react": "^4.2.0",
