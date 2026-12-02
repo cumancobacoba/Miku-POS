@@ -68,6 +68,15 @@ export async function requireAuth(req, res, next) {
     if (!user || !user.active) {
       return res.status(401).json({ error: 'Akun tidak aktif atau tidak ditemukan.' });
     }
+    if (user.role !== 'owner') {
+      const sysRow = await db.get("SELECT value FROM settings WHERE key = 'system_open'");
+      if (sysRow && sysRow.value === 'false') {
+        return res.status(403).json({
+          error: 'Web kasir sedang ditutup oleh Owner. Karyawan tidak dapat mengakses sistem.',
+          code: 'SYSTEM_CLOSED',
+        });
+      }
+    }
     req.user = user;
     next();
   } catch (err) {

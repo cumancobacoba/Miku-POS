@@ -20,6 +20,7 @@ export interface SettingsMap {
   service_percent: string;
   qris_merchant_name: string;
   qris_nmid: string;
+  system_open: string;
   [key: string]: string;
 }
 

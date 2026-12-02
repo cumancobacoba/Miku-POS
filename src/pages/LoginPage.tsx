@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Flame, KeyRound, User as UserIcon, ArrowRight, Sparkles } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Flame, KeyRound, User as UserIcon, ArrowRight, Sparkles, Lock } from 'lucide-react';
 import { api, setToken } from '../lib/api';
 import { User } from '../types';
 
@@ -14,6 +14,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
   const [pin, setPin] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [systemOpen, setSystemOpen] = useState(true);
+
+  useEffect(() => {
+    api<{ system_open: boolean }>('/auth/system-status')
+      .then((res) => setSystemOpen(res.system_open !== false))
+      .catch(() => {});
+  }, []);
 
   const handleLogin = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -122,6 +129,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
               Quick PIN Kasir
             </button>
           </div>
+
+          {!systemOpen && (
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs font-semibold text-amber-900 flex items-start gap-2.5">
+              <Lock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-extrabold">Web Kasir Sedang Ditutup oleh Owner</div>
+                <div className="text-[11px] text-amber-800 mt-0.5">
+                  Akses login karyawan (non-Owner) dinonaktifkan sementara. Hanya akun Owner yang dapat masuk.
+                </div>
+              </div>
+            </div>
+          )}
 
           {error && (
             <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">

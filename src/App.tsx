@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Clock,
+  Power,
 } from 'lucide-react';
 import { api, getToken, setToken } from './lib/api';
 import { Order, SettingsMap, Shift, User } from './types';
@@ -41,6 +42,7 @@ const DEFAULT_SETTINGS: SettingsMap = {
   service_percent: '0',
   qris_merchant_name: 'MIKU MIE PEDAS',
   qris_nmid: 'ID1026008812345',
+  system_open: 'true',
 };
 
 export function App() {
@@ -58,6 +60,7 @@ export function App() {
   const [posInitialTableId, setPosInitialTableId] = useState<number | null>(null);
 
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
+  const [togglingWeb, setTogglingWeb] = useState(false);
 
   const notify = useCallback((msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ msg, type });
@@ -100,10 +103,45 @@ export function App() {
     notify(`Selamat datang, ${loggedUser.name}!`, 'success');
   };
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     setToken(null);
     setUser(null);
     setActiveTab('dashboard');
+  }, []);
+
+  useEffect(() => {
+    const onSystemClosed = (ev: Event) => {
+      const detail = (ev as CustomEvent<string>).detail;
+      handleLogout();
+      notify(detail || 'Web kasir ditutup oleh Owner.', 'error');
+    };
+    window.addEventListener('miku:system-closed', onSystemClosed);
+    return () => window.removeEventListener('miku:system-closed', onSystemClosed);
+  }, [handleLogout, notify]);
+
+  const isWebOpen = settings.system_open !== 'false';
+
+  const handleToggleWebAccess = async () => {
+    if (user?.role !== 'owner' || togglingWeb) return;
+    const nextState = !isWebOpen;
+    setTogglingWeb(true);
+    try {
+      const res = await api<{ system_open: boolean }>('/auth/system-status', {
+        method: 'PUT',
+        body: JSON.stringify({ system_open: nextState }),
+      });
+      setSettings((prev) => ({ ...prev, system_open: res.system_open ? 'true' : 'false' }));
+      notify(
+        res.system_open
+          ? 'Web kasir DIAKTIFKAN. Karyawan sekarang dapat login.'
+          : 'Web kasir DITUTUP. Karyawan (non-Owner) tidak dapat login.',
+        res.system_open ? 'success' : 'error'
+      );
+    } catch (err: any) {
+      notify(err.message || 'Gagal mengubah status web.', 'error');
+    } finally {
+      setTogglingWeb(false);
+    }
   };
 
   const clearPosInitial = useCallback(() => {
@@ -119,8 +157,30 @@ export function App() {
     );
   }
 
+  const toastBanner = toast ? (
+    <div
+      className={`no-print fixed top-4 left-1/2 -translate-x-1/2 z-[60] max-w-[calc(100vw-2rem)] px-4 py-3 rounded-2xl shadow-xl border flex items-center gap-2.5 text-xs font-bold transition ${
+        toast.type === 'success'
+          ? 'bg-slate-900 text-white border-slate-800'
+          : 'bg-rose-600 text-white border-rose-500'
+      }`}
+    >
+      {toast.type === 'success' ? (
+        <CheckCircle2 className="w-4 h-4 text-[#12DAE5] shrink-0" />
+      ) : (
+        <AlertCircle className="w-4 h-4 text-white shrink-0" />
+      )}
+      <span>{toast.msg}</span>
+    </div>
+  ) : null;
+
   if (!user) {
-    return <LoginPage onLogin={handleLogin} />;
+    return (
+      <>
+        <LoginPage onLogin={handleLogin} />
+        {toastBanner}
+      </>
+    );
   }
 
   const navItems = [
@@ -234,7 +294,28 @@ export function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            {user.role === 'owner' && (
+              <button
+                type="button"
+                disabled={togglingWeb}
+                onClick={handleToggleWebAccess}
+                title={
+                  isWebOpen
+                    ? 'Web Aktif untuk Karyawan — Klik untuk Menutup Akses Karyawan'
+                    : 'Web Ditutup untuk Karyawan — Klik untuk Mengaktifkan'
+                }
+                className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
+                  isWebOpen
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                    : 'border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                }`}
+              >
+                <Power className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{isWebOpen ? 'Web: ON' : 'Web: OFF'}</span>
+              </button>
+            )}
+
             <button
               onClick={async () => {
                 try {
@@ -310,8 +391,10 @@ export function App() {
           {activeTab === 'reports' && <ReportsPage settings={settings} />}
           {activeTab === 'settings' && user.role === 'owner' && (
             <SettingsPage
+              currentUser={user}
               settings={settings}
               onSettingsUpdated={setSettings}
+              onCurrentUserUpdated={setUser}
               onNotify={notify}
             />
           )}
@@ -331,22 +414,7 @@ export function App() {
       )}
 
       {/* Toast Notification */}
-      {toast && (
-        <div
-          className={`no-print fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl shadow-xl border flex items-center gap-2.5 text-xs font-bold transition ${
-            toast.type === 'success'
-              ? 'bg-slate-900 text-white border-slate-800'
-              : 'bg-rose-600 text-white border-rose-500'
-          }`}
-        >
-          {toast.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 text-[#12DAE5]" />
-          ) : (
-            <AlertCircle className="w-4 h-4 text-white" />
-          )}
-          <span>{toast.msg}</span>
-        </div>
-      )}
+      {toastBanner}
     </div>
   );
 }

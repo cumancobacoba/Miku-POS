@@ -409,6 +409,7 @@ export async function seedIfEmpty() {
       service_percent: '0',
       qris_merchant_name: 'MIKU MIE PEDAS',
       qris_nmid: 'ID1026008812345',
+      system_open: 'true',
     };
     for (const [k, v] of Object.entries(defaultSettings)) {
       await tx.run('INSERT INTO settings (key, value) VALUES (?, ?)', k, v);

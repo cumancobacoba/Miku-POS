@@ -43,6 +43,13 @@ export async function api<T = any>(
   }
 
   if (!res.ok) {
+    if (res.status === 403 && data?.code === 'SYSTEM_CLOSED') {
+      window.dispatchEvent(
+        new CustomEvent('miku:system-closed', {
+          detail: data.error || 'Web kasir sedang ditutup oleh Owner.',
+        })
+      );
+    }
     throw new Error(data.error || `Request gagal (${res.status})`);
   }
 

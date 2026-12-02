@@ -4,6 +4,34 @@ import { signToken, requireAuth, requireOwner } from '../auth.js';
 
 export const authRouter = Router();
 
+async function isSystemOpen() {
+  const row = await db.get("SELECT value FROM settings WHERE key = 'system_open'");
+  return row ? row.value !== 'false' : true;
+}
+
+authRouter.get(
+  '/system-status',
+  asyncHandler(async (_req, res) => {
+    res.json({ system_open: await isSystemOpen() });
+  })
+);
+
+authRouter.put(
+  '/system-status',
+  requireAuth,
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const { system_open } = req.body || {};
+    const nextVal = Boolean(system_open) ? 'true' : 'false';
+    await db.run(
+      `INSERT INTO settings (key, value) VALUES ('system_open', ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      nextVal
+    );
+    res.json({ system_open: nextVal === 'true' });
+  })
+);
+
 authRouter.post(
   '/login',
   asyncHandler(async (req, res) => {
@@ -26,6 +54,13 @@ authRouter.post(
       if (!user || !verifyPassword(String(password), user.password_hash)) {
         return res.status(401).json({ error: 'Username atau password salah.' });
       }
+    }
+
+    if (user.role !== 'owner' && !(await isSystemOpen())) {
+      return res.status(403).json({
+        error: 'Web kasir sedang ditutup oleh Owner. Karyawan belum dapat login saat ini.',
+        code: 'SYSTEM_CLOSED',
+      });
     }
 
     const token = signToken({ id: user.id, role: user.role, username: user.username });
@@ -72,13 +107,18 @@ authRouter.post(
     if (existing) {
       return res.status(409).json({ error: 'Username sudah digunakan.' });
     }
+    const trimmedPin = String(pin).trim();
+    const existingPin = await db.get('SELECT id FROM users WHERE pin = ?', trimmedPin);
+    if (existingPin) {
+      return res.status(409).json({ error: 'PIN sudah digunakan oleh akun lain.' });
+    }
     const result = await db.run(
       `INSERT INTO users (username, name, role, pin, password_hash, active, created_at)
        VALUES (?, ?, ?, ?, ?, 1, ?)`,
       String(username).trim(),
       String(name).trim(),
       role,
-      String(pin).trim(),
+      trimmedPin,
       hashPassword(String(password)),
       localDateTimeStr()
     );
@@ -101,16 +141,39 @@ authRouter.put(
 
     const { name, role, pin, password, active } = req.body || {};
 
-    // Prevent owner from deactivating their own account
+    // Prevent owner from deactivating or demoting their own account
     if (id === req.user.id && active === false) {
       return res.status(400).json({ error: 'Anda tidak bisa menonaktifkan akun Anda sendiri.' });
     }
-    const nextPasswordHash = password ? hashPassword(String(password)) : existing.password_hash;
+    if (id === req.user.id && role && role !== 'owner') {
+      return res.status(400).json({ error: 'Anda tidak bisa mengubah role akun Owner Anda sendiri.' });
+    }
+    if (role !== undefined && !['owner', 'kasir'].includes(role)) {
+      return res.status(400).json({ error: 'Role harus owner atau kasir.' });
+    }
+
+    const nextName = name !== undefined ? String(name).trim() : existing.name;
+    if (!nextName) {
+      return res.status(400).json({ error: 'Nama akun tidak boleh kosong.' });
+    }
+
+    const nextPin = pin !== undefined ? String(pin).trim() : existing.pin;
+    if (!nextPin || nextPin.length < 4) {
+      return res.status(400).json({ error: 'PIN minimal 4 karakter.' });
+    }
+    const duplicatePin = await db.get('SELECT id FROM users WHERE pin = ? AND id != ?', nextPin, id);
+    if (duplicatePin) {
+      return res.status(409).json({ error: 'PIN sudah digunakan oleh akun lain.' });
+    }
+
+    const nextPassword = typeof password === 'string' ? password.trim() : '';
+    const nextPasswordHash = nextPassword ? hashPassword(nextPassword) : existing.password_hash;
+
     await db.run(
       `UPDATE users SET name = ?, role = ?, pin = ?, password_hash = ?, active = ? WHERE id = ?`,
-      name ?? existing.name,
+      nextName,
       role ?? existing.role,
-      pin ?? existing.pin,
+      nextPin,
       nextPasswordHash,
       active !== undefined ? (active ? 1 : 0) : existing.active,
       id
