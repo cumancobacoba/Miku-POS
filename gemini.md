@@ -16,4 +16,10 @@ Aku ingin membuat aplikasi POS berbasis website untuk restoranku yang bernama Mi
 - Opsi meja, pindah meja, merge table
 - UI terasa 'vibes code', background putih dengan aksen tosca #12DAE5
 
-## TO DO > User Qris Payment > Direct Shopeepay Mobile App
+## TO DO 
+> User Qris Payment > Direct Shopeepay Mobile App > QRIS Dynamic
+> Notification location move to top center
+> Print daily report make it more simple!
+> Turning ON or Shutting down the web for employee (Non-owner). So they cant login if the web is turning off or closed.
+> Edit account, so owner can edit name, pin, and password all accounts.
+> Pagenation di laporan harian section, page 1 dashboard, page 2 penjualan per produk, page 3 daftar transaksi
