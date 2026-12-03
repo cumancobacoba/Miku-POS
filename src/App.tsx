@@ -17,8 +17,20 @@ import {
   AlertCircle,
   Clock,
   Power,
+  Cloud,
+  WifiOff,
+  RefreshCw,
+  Download,
 } from 'lucide-react';
 import { api, getToken, setToken } from './lib/api';
+import { setOfflineSessionUser } from './lib/authStorage';
+import {
+  ensureOfflineDb,
+  getSyncState,
+  subscribeSyncState,
+  syncOfflineDatabase,
+  SyncStatusState,
+} from './lib/offlineDb';
 import { Order, SettingsMap, Shift, User } from './types';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -61,6 +73,8 @@ export function App() {
 
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
   const [togglingWeb, setTogglingWeb] = useState(false);
+  const [syncState, setSyncState] = useState<SyncStatusState>(() => getSyncState());
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
 
   const notify = useCallback((msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ msg, type });
@@ -79,6 +93,22 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    const unsub = subscribeSyncState(setSyncState);
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const onAppInstalled = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      unsub();
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
+
+  useEffect(() => {
     const token = getToken();
     if (!token) {
       setBooting(false);
@@ -87,10 +117,17 @@ export function App() {
     api<{ user: User }>('/auth/me')
       .then(async (res) => {
         setUser(res.user);
+        setOfflineSessionUser(res.user);
         await loadSessionContext();
+        ensureOfflineDb().then((db) => {
+          if (db && navigator.onLine && !token.startsWith('offline.')) {
+            syncOfflineDatabase().catch(() => {});
+          }
+        });
       })
       .catch(() => {
         setToken(null);
+        setOfflineSessionUser(null);
         setUser(null);
       })
       .finally(() => setBooting(false));
@@ -98,13 +135,20 @@ export function App() {
 
   const handleLogin = async (loggedUser: User) => {
     setUser(loggedUser);
+    setOfflineSessionUser(loggedUser);
     await loadSessionContext();
     setActiveTab(loggedUser.role === 'kasir' ? 'pos' : 'dashboard');
     notify(`Selamat datang, ${loggedUser.name}!`, 'success');
+    ensureOfflineDb().then((db) => {
+      if (db && navigator.onLine) {
+        syncOfflineDatabase().catch(() => {});
+      }
+    });
   };
 
   const handleLogout = useCallback(() => {
     setToken(null);
+    setOfflineSessionUser(null);
     setUser(null);
     setActiveTab('dashboard');
   }, []);
@@ -115,9 +159,40 @@ export function App() {
       handleLogout();
       notify(detail || 'Web kasir ditutup oleh Owner.', 'error');
     };
+    const onSyncDone = () => {
+      notify('Kembali online! Data offline berhasil disinkronkan ke Turso.', 'success');
+    };
     window.addEventListener('miku:system-closed', onSystemClosed);
-    return () => window.removeEventListener('miku:system-closed', onSystemClosed);
+    window.addEventListener('miku:sync-completed', onSyncDone);
+    return () => {
+      window.removeEventListener('miku:system-closed', onSystemClosed);
+      window.removeEventListener('miku:sync-completed', onSyncDone);
+    };
   }, [handleLogout, notify]);
+
+  const handleInstallPwa = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice.catch(() => null);
+    if (choice?.outcome === 'accepted') {
+      setInstallPrompt(null);
+      notify('Miku POS berhasil di-install sebagai aplikasi!', 'success');
+    }
+  };
+
+  const handleManualSync = async () => {
+    if (!syncState.online) {
+      notify('Sedang offline. Perubahan disimpan di Turso WASM lokal.', 'error');
+      return;
+    }
+    const ok = await syncOfflineDatabase();
+    if (ok) {
+      notify('Sinkronisasi Turso Sync-WASM berhasil!', 'success');
+    } else {
+      const curr = getSyncState();
+      notify(curr.lastError || 'Sinkronisasi belum siap.', 'error');
+    }
+  };
 
   const isWebOpen = settings.system_open !== 'false';
 
@@ -294,7 +369,61 @@ export function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {installPrompt && (
+              <button
+                type="button"
+                onClick={handleInstallPwa}
+                title="Install Miku POS sebagai Aplikasi (PWA)"
+                className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#12DAE5] bg-[#E7FBFC] hover:bg-[#d2f7f9] text-[#088c94] text-xs font-bold flex items-center gap-1.5 transition"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">Install App</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleManualSync}
+              title={
+                !syncState.online
+                  ? 'Mode Offline (Turso Sync-WASM OPFS)'
+                  : syncState.pendingChanges > 0
+                  ? `${syncState.pendingChanges} perubahan offline menunggu sinkronisasi — Klik untuk sync`
+                  : syncState.ready
+                  ? 'Database Offline Turso Sync-WASM siap & tersinkron'
+                  : 'Sinkronkan Database Offline Turso Sync-WASM'
+              }
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
+                !syncState.online
+                  ? 'border-amber-300 bg-amber-50 text-amber-800'
+                  : syncState.pendingChanges > 0
+                  ? 'border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                  : syncState.ready
+                  ? 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+              }`}
+            >
+              {syncState.syncing ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#099ca5]" />
+              ) : !syncState.online ? (
+                <WifiOff className="w-3.5 h-3.5 text-amber-600" />
+              ) : (
+                <Cloud className="w-3.5 h-3.5 text-[#099ca5]" />
+              )}
+              <span className="hidden md:inline">
+                {syncState.syncing
+                  ? 'Sync...'
+                  : !syncState.online
+                  ? `Offline${syncState.pendingChanges > 0 ? ` (${syncState.pendingChanges})` : ''}`
+                  : syncState.pendingChanges > 0
+                  ? `Sync (${syncState.pendingChanges})`
+                  : syncState.ready
+                  ? 'Offline Siap'
+                  : 'Sync DB'}
+              </span>
+            </button>
+
             {user.role === 'owner' && (
               <button
                 type="button"

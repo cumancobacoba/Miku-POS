@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Flame, KeyRound, User as UserIcon, ArrowRight, Sparkles, Lock } from 'lucide-react';
+import { Flame, KeyRound, User as UserIcon, ArrowRight, Sparkles, Lock, WifiOff } from 'lucide-react';
 import { api, setToken } from '../lib/api';
+import { isOpfsSynced } from '../lib/authStorage';
 import { User } from '../types';
 
 interface LoginPageProps {
@@ -15,11 +16,21 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [systemOpen, setSystemOpen] = useState(true);
+  const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
 
   useEffect(() => {
     api<{ system_open: boolean }>('/auth/system-status')
       .then((res) => setSystemOpen(res.system_open !== false))
       .catch(() => {});
+
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
   }, []);
 
   const handleLogin = async (e?: React.FormEvent) => {
@@ -129,6 +140,20 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
               Quick PIN Kasir
             </button>
           </div>
+
+          {!isOnline && (
+            <div className="p-3.5 rounded-xl bg-slate-100 border border-slate-300 text-xs font-semibold text-slate-800 flex items-start gap-2.5">
+              <WifiOff className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-extrabold">Mode Offline Aktif (Turso Sync-WASM)</div>
+                <div className="text-[11px] text-slate-600 mt-0.5">
+                  {isOpfsSynced()
+                    ? 'Database lokal siap digunakan. Login dengan akun atau PIN yang sudah tersinkron.'
+                    : 'Database offline belum tersinkron. Hubungkan ke internet saat login pertama kali.'}
+                </div>
+              </div>
+            </div>
+          )}
 
           {!systemOpen && (
             <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs font-semibold text-amber-900 flex items-start gap-2.5">

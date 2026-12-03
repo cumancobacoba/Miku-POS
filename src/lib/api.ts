@@ -1,13 +1,13 @@
-const TOKEN_KEY = 'miku_pos_token';
+import { getToken, setToken } from './authStorage';
+import { handleOfflineApi } from './offlineApi';
+import {
+  hasPendingOfflineChanges,
+  isOpfsSyncedSafe,
+  scheduleBackgroundPull,
+  syncOfflineDatabase,
+} from './offlineApiBridge';
 
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-export function setToken(token: string | null) {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
-}
+export { getToken, setToken };
 
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
@@ -15,7 +15,20 @@ export async function api<T = any>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const method = (options.method || 'GET').toUpperCase();
   const token = getToken();
+  const isOfflineToken = Boolean(token && token.startsWith('offline.'));
+
+  // Route directly to local Turso Sync-WASM when offline (or using an offline login session)
+  if (!navigator.onLine || (isOfflineToken && normalizedPath !== '/auth/login')) {
+    return handleOfflineApi<T>(normalizedPath, options);
+  }
+
+  // Push any pending offline CDC changes before querying online backend
+  if (hasPendingOfflineChanges() && normalizedPath !== '/auth/login') {
+    await syncOfflineDatabase().catch(() => {});
+  }
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -26,11 +39,19 @@ export async function api<T = any>(
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const res = await fetch(`${API_URL}/api${normalizedPath}`, {
-    ...options,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/api${normalizedPath}`, {
+      ...options,
+      headers,
+    });
+  } catch (networkErr) {
+    // Fallback cleanly to Turso Sync-WASM if network drops mid-request
+    if (isOpfsSyncedSafe()) {
+      return handleOfflineApi<T>(normalizedPath, options);
+    }
+    throw networkErr;
+  }
 
   const text = await res.text();
   let data: any = {};
@@ -51,6 +72,10 @@ export async function api<T = any>(
       );
     }
     throw new Error(data.error || `Request gagal (${res.status})`);
+  }
+
+  if (method !== 'GET') {
+    scheduleBackgroundPull();
   }
 
   return data as T;

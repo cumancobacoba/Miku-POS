@@ -8,6 +8,13 @@ import { IS_VERCEL } from './db.js';
 if (!IS_VERCEL) {
   const distDir = path.resolve(process.cwd(), 'dist');
   if (fs.existsSync(distDir)) {
+    app.use((req, res, next) => {
+      if (!req.path.startsWith('/api')) {
+        res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+        res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+      }
+      next();
+    });
     app.use(express.static(distDir));
     app.get('*', (req, res, next) => {
       if (req.path.startsWith('/api')) return next();

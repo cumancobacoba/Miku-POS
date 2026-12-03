@@ -8,6 +8,7 @@ import { tablesRouter } from './routes/tables.js';
 import { ordersRouter } from './routes/orders.js';
 import { inventoryRouter } from './routes/inventory.js';
 import { reportsRouter } from './routes/reports.js';
+import { syncRouter } from './routes/sync.js';
 
 let initPromise = null;
 export function ensureDatabase() {
@@ -48,9 +49,25 @@ app.use(
   })
 );
 
+// Mount Turso sync proxy before express.json() so binary sync payloads stay intact
+app.use(
+  '/api/sync',
+  async (_req, _res, next) => {
+    try {
+      await ensureDatabase();
+      next();
+    } catch (err) {
+      next(err);
+    }
+  },
+  syncRouter
+);
+
 app.use(express.json({ limit: '2mb' }));
 
-app.use(async (_req, _res, next) => {
+const apiRouter = express.Router();
+
+apiRouter.use(async (_req, _res, next) => {
   try {
     await ensureDatabase();
     next();
@@ -58,8 +75,6 @@ app.use(async (_req, _res, next) => {
     next(err);
   }
 });
-
-const apiRouter = express.Router();
 
 apiRouter.get('/health', (_req, res) => {
   res.json({
