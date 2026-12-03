@@ -14,7 +14,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'pwa-192x192.png', 'pwa-512x512.png', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'miku-192x192.ico', 'miku-512x512.ico', 'miku-180x180.ico'],
       manifest: {
         name: 'Miku POS — Mie Pedas',
         short_name: 'Miku POS',
@@ -28,19 +28,19 @@ export default defineConfig({
         lang: 'id',
         icons: [
           {
-            src: '/pwa-192x192.png',
+            src: '/miku-192x192.ico',
             sizes: '192x192',
-            type: 'image/png',
+            type: 'image/x-icon',
           },
           {
-            src: '/pwa-512x512.png',
+            src: '/miku-512x512.ico',
             sizes: '512x512',
-            type: 'image/png',
+            type: 'image/x-icon',
           },
           {
-            src: '/pwa-512x512.png',
+            src: '/miku-512x512.ico',
             sizes: '512x512',
-            type: 'image/png',
+            type: 'image/x-icon',
             purpose: 'maskable',
           },
         ],
