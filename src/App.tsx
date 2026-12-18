@@ -264,7 +264,7 @@ export function App() {
     { id: 'tables', label: 'Meja & Merge', icon: UtensilsCrossed, ownerOnly: false },
     { id: 'orders', label: 'Transaksi', icon: Receipt, ownerOnly: false },
     { id: 'expenses', label: 'Pengeluaran', icon: Wallet, ownerOnly: false },
-    { id: 'reports', label: 'Laporan Harian', icon: FileBarChart2, ownerOnly: false },
+    { id: 'reports', label: 'Laporan', icon: FileBarChart2, ownerOnly: false },
     { id: 'catalog', label: 'Produk & Modifier', icon: Package, ownerOnly: true },
     { id: 'purchasing', label: 'Pembelian & Supplier', icon: Truck, ownerOnly: true },
     { id: 'settings', label: 'Pengaturan & User', icon: Settings, ownerOnly: true },

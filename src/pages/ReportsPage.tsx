@@ -1,10 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Printer, Calendar, Flame, ChevronLeft, ChevronRight, LayoutDashboard, Package, Receipt } from 'lucide-react';
 import { api } from '../lib/api';
-import { formatDateID, formatRp, todayISO } from '../lib/format';
+import { formatDateID, formatMonthID, formatRp, todayISO } from '../lib/format';
 import { SettingsMap } from '../types';
 
-interface DailyReportData {
+type ReportPeriod = 'daily' | 'monthly' | 'yearly';
+
+interface ReportData {
+  period?: ReportPeriod;
   date: string;
   summary: {
     total_invoices: number;
@@ -42,20 +45,44 @@ interface ReportsPageProps {
 type ReportPageNum = 1 | 2 | 3;
 
 export const ReportsPage: React.FC<ReportsPageProps> = ({ settings }) => {
-  const [date, setDate] = useState(todayISO());
-  const [report, setReport] = useState<DailyReportData | null>(null);
+  const today = todayISO();
+  const [period, setPeriod] = useState<ReportPeriod>('daily');
+  const [dailyDate, setDailyDate] = useState(today);
+  const [monthValue, setMonthValue] = useState(today.slice(0, 7));
+  const [yearValue, setYearValue] = useState(today.slice(0, 4));
+  const [report, setReport] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [currentPage, setCurrentPage] = useState<ReportPageNum>(1);
 
+  const selectedDateParam = period === 'daily' ? dailyDate : period === 'monthly' ? monthValue : yearValue;
+
+  const yearOptions = useMemo(() => {
+    const currentYear = Number(today.slice(0, 4)) || new Date().getFullYear();
+    return Array.from({ length: 6 }, (_, i) => String(currentYear - i));
+  }, [today]);
+
   useEffect(() => {
     setLoading(true);
     setError('');
-    api<DailyReportData>(`/reports/daily?date=${date}`)
+    api<ReportData>(`/reports/period?period=${period}&date=${encodeURIComponent(selectedDateParam)}`)
       .then(setReport)
       .catch((err: any) => setError(err.message || 'Gagal memuat laporan.'))
       .finally(() => setLoading(false));
-  }, [date]);
+  }, [period, selectedDateParam]);
+
+  const periodTitle =
+    period === 'daily'
+      ? 'LAPORAN PENJUALAN HARIAN'
+      : period === 'monthly'
+      ? 'LAPORAN PENJUALAN BULANAN'
+      : 'LAPORAN PENJUALAN TAHUNAN';
+
+  const periodDisplayLabel = (val: string) => {
+    if (period === 'yearly') return `Tahun ${val.slice(0, 4)}`;
+    if (period === 'monthly') return formatMonthID(val);
+    return formatDateID(val);
+  };
 
   const pages: Array<{ page: ReportPageNum; label: string; icon: React.ReactNode }> = [
     {
@@ -78,30 +105,89 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ settings }) => {
   return (
     <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-5">
       {/* Controls - hidden on print */}
-      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-2xl border border-slate-200 p-4">
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900">Laporan Penjualan Harian</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Rekap lengkap omzet, metode bayar, produk, level pedas, pembelian & pengeluaran (Siap Cetak A4).
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative">
-            <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
-            />
+      <div className="no-print flex flex-col gap-4 bg-white rounded-2xl border border-slate-200 p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-extrabold text-slate-900">Laporan Penjualan</h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Pilih periode Harian, Bulanan, atau Tahunan — lengkap dengan metode bayar, produk, level pedas, pembelian & pengeluaran (Siap Cetak A4).
+            </p>
           </div>
           <button
             onClick={() => window.print()}
-            className="px-4 py-2 rounded-xl bg-[#12DAE5] hover:bg-[#0cbcc6] text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow-sm"
+            className="px-4 py-2 rounded-xl bg-[#12DAE5] hover:bg-[#0cbcc6] text-slate-950 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm shrink-0"
           >
             <Printer className="w-4 h-4" />
-            Cetak Laporan Harian
+            Cetak Laporan
           </button>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+          {/* Period Switcher */}
+          <div className="inline-flex p-1 rounded-xl bg-slate-100 w-fit">
+            {(
+              [
+                { id: 'daily', label: 'Harian' },
+                { id: 'monthly', label: 'Bulanan' },
+                { id: 'yearly', label: 'Tahunan' },
+              ] as Array<{ id: ReportPeriod; label: string }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setPeriod(opt.id)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                  period === opt.id
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Period Value Picker */}
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-slate-500">
+              {period === 'daily' ? 'Tanggal:' : period === 'monthly' ? 'Bulan:' : 'Tahun:'}
+            </span>
+            {period === 'daily' && (
+              <div className="relative">
+                <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="date"
+                  value={dailyDate}
+                  onChange={(e) => setDailyDate(e.target.value)}
+                  className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+                />
+              </div>
+            )}
+            {period === 'monthly' && (
+              <div className="relative">
+                <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="month"
+                  value={monthValue}
+                  onChange={(e) => setMonthValue(e.target.value)}
+                  className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+                />
+              </div>
+            )}
+            {period === 'yearly' && (
+              <select
+                value={yearValue}
+                onChange={(e) => setYearValue(e.target.value)}
+                className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+              >
+                {yearOptions.map((y) => (
+                  <option key={y} value={y}>
+                    Tahun {y}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
         </div>
       </div>
 
@@ -157,9 +243,9 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ settings }) => {
             </div>
             <div className="sm:text-right">
               <div className="text-xs font-extrabold uppercase tracking-wider text-[#099ca5]">
-                LAPORAN PENJUALAN HARIAN
+                {periodTitle}
               </div>
-              <div className="text-sm font-bold text-slate-900">{formatDateID(report.date)}</div>
+              <div className="text-sm font-bold text-slate-900">{periodDisplayLabel(report.date)}</div>
             </div>
           </div>
 
@@ -272,7 +358,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ settings }) => {
                   {report.by_product.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="px-3 py-4 text-center text-slate-400">
-                        Tidak ada penjualan produk pada tanggal ini.
+                        Tidak ada penjualan produk pada periode ini.
                       </td>
                     </tr>
                   ) : (
@@ -300,7 +386,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ settings }) => {
                 <thead className="bg-slate-50 border-b border-slate-200 font-bold text-slate-600">
                   <tr>
                     <th className="px-3 py-2">No. Invoice</th>
-                    <th className="px-3 py-2">Jam</th>
+                    <th className="px-3 py-2">{period === 'daily' ? 'Jam' : 'Tanggal / Jam'}</th>
                     <th className="px-3 py-2">Tipe / Meja</th>
                     <th className="px-3 py-2">Metode</th>
                     <th className="px-3 py-2 text-right">Total</th>
@@ -310,19 +396,24 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ settings }) => {
                   {report.orders.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-3 py-4 text-center text-slate-400">
-                        Belum ada transaksi lunas.
+                        Belum ada transaksi lunas pada periode ini.
                       </td>
                     </tr>
                   ) : (
-                    report.orders.map((o) => (
-                      <tr key={o.id}>
-                        <td className="px-3 py-2 font-mono-num font-bold">{o.invoice_number}</td>
-                        <td className="px-3 py-2 font-mono-num">{(o.paid_at || o.created_at).slice(11, 16)}</td>
-                        <td className="px-3 py-2">{o.table_label}</td>
-                        <td className="px-3 py-2 uppercase font-bold">{o.payment_method}</td>
-                        <td className="px-3 py-2 text-right font-mono-num font-bold">{formatRp(o.grand_total)}</td>
-                      </tr>
-                    ))
+                    report.orders.map((o) => {
+                      const ts = String(o.paid_at || o.created_at || '');
+                      return (
+                        <tr key={o.id}>
+                          <td className="px-3 py-2 font-mono-num font-bold">{o.invoice_number}</td>
+                          <td className="px-3 py-2 font-mono-num">
+                            {period === 'daily' ? ts.slice(11, 16) : ts.slice(0, 16)}
+                          </td>
+                          <td className="px-3 py-2">{o.table_label}</td>
+                          <td className="px-3 py-2 uppercase font-bold">{o.payment_method}</td>
+                          <td className="px-3 py-2 text-right font-mono-num font-bold">{formatRp(o.grand_total)}</td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>

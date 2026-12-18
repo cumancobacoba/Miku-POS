@@ -29,3 +29,14 @@ export function formatDateID(dateStr: string): string {
     year: 'numeric',
   });
 }
+
+export function formatMonthID(monthStr: string): string {
+  if (!monthStr) return '-';
+  const [y, m] = monthStr.slice(0, 7).split('-').map(Number);
+  if (!y || !m) return monthStr;
+  const date = new Date(y, m - 1, 1);
+  return date.toLocaleDateString('id-ID', {
+    month: 'long',
+    year: 'numeric',
+  });
+}

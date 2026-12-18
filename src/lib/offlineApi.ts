@@ -1817,16 +1817,21 @@ export async function handleOfflineApi<T = any>(
       } as T;
     }
 
-    if (pathname === '/reports/daily' && method === 'GET') {
+    if ((pathname === '/reports/daily' || pathname === '/reports/period') && method === 'GET') {
       await requireLocalAuth(exec);
-      const date = query.get('date') || localDateStr();
+      const rawPeriod = query.get('period') || 'daily';
+      const period = ['daily', 'monthly', 'yearly'].includes(rawPeriod) ? rawPeriod : 'daily';
+      const baseDate = query.get('date') || localDateStr();
+      const prefixLen = period === 'yearly' ? 4 : period === 'monthly' ? 7 : 10;
+      const date = baseDate.slice(0, prefixLen);
       const [orders, purchases, expenses] = await Promise.all([
         exec.all(
-          `SELECT * FROM orders WHERE substr(COALESCE(paid_at, created_at), 1, 10) = ? AND status = 'paid' ORDER BY id ASC`,
+          `SELECT * FROM orders WHERE substr(COALESCE(paid_at, created_at), 1, ?) = ? AND status = 'paid' ORDER BY id ASC`,
+          prefixLen,
           date
         ),
-        exec.all('SELECT * FROM purchases WHERE purchase_date = ? ORDER BY id ASC', date),
-        exec.all('SELECT * FROM expenses WHERE expense_date = ? ORDER BY id ASC', date),
+        exec.all('SELECT * FROM purchases WHERE substr(purchase_date, 1, ?) = ? ORDER BY id ASC', prefixLen, date),
+        exec.all('SELECT * FROM expenses WHERE substr(expense_date, 1, ?) = ? ORDER BY id ASC', prefixLen, date),
       ]);
 
       const orderIds = orders.map((o) => o.id);
@@ -1876,6 +1881,7 @@ export async function handleOfflineApi<T = any>(
       const expensesTotal = expenses.reduce((s, e) => s + e.amount, 0);
 
       return {
+        period,
         date,
         summary: {
           total_invoices: orders.length,
