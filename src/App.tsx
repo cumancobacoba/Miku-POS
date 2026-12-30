@@ -147,6 +147,7 @@ export function App() {
   };
 
   const handleLogout = useCallback(() => {
+    sessionStorage.removeItem('miku_pos_cart');
     setToken(null);
     setOfflineSessionUser(null);
     setUser(null);

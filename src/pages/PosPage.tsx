@@ -36,6 +36,19 @@ import { formatRp } from '../lib/format';
 import { ModifierModal } from '../components/ModifierModal';
 import { ReceiptModal } from '../components/ReceiptModal';
 
+const CART_STORAGE_KEY = 'miku_pos_cart';
+
+function loadCartFromSession(): CartItem[] {
+  try {
+    const raw = sessionStorage.getItem(CART_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 interface PosPageProps {
   settings: SettingsMap;
   initialOrder: Order | null;
@@ -65,7 +78,7 @@ export const PosPage: React.FC<PosPageProps> = ({
   const [selectedTableId, setSelectedTableId] = useState<number | null>(null);
   const [customerName, setCustomerName] = useState('Tamu');
   const [guestCount, setGuestCount] = useState(1);
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>(() => loadCartFromSession());
   const [orderDiscountType, setOrderDiscountType] = useState<DiscountType>('none');
   const [orderDiscountValue, setOrderDiscountValue] = useState<number>(0);
   const [orderNotes, setOrderNotes] = useState('');
@@ -97,6 +110,18 @@ export const PosPage: React.FC<PosPageProps> = ({
   useEffect(() => {
     loadData();
   }, []);
+
+  useEffect(() => {
+    try {
+      if (cart.length > 0) {
+        sessionStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+      } else {
+        sessionStorage.removeItem(CART_STORAGE_KEY);
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [cart]);
 
   // Load initial open order or preselected table
   useEffect(() => {
@@ -261,6 +286,7 @@ export const PosPage: React.FC<PosPageProps> = ({
   };
 
   const resetOrder = () => {
+    sessionStorage.removeItem(CART_STORAGE_KEY);
     setEditingOrderId(null);
     setEditingInvoiceNo(null);
     setSelectedTableId(null);
@@ -305,6 +331,7 @@ export const PosPage: React.FC<PosPageProps> = ({
         }),
       });
 
+      sessionStorage.removeItem(CART_STORAGE_KEY);
       setShowCheckoutModal(false);
       await loadData();
       resetOrder();

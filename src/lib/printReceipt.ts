@@ -7,6 +7,24 @@ const fmtRp = (n: number) => {
 
 const ESC = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+const CATEGORY_ORDER: Record<string, number> = {
+  'mie pedas': 1,
+  'soto': 2,
+  'mie yamin & kuah': 2,
+  'dimsum & gorengan': 3,
+  'minuman segar': 4,
+  'paket hemat': 5,
+  'tambahan': 6,
+};
+
+export function sortReceiptItems<T extends { category_name?: string }>(items: T[]): T[] {
+  return [...items].sort((a, b) => {
+    const rankA = CATEGORY_ORDER[(a.category_name || '').trim().toLowerCase()] ?? 999;
+    const rankB = CATEGORY_ORDER[(b.category_name || '').trim().toLowerCase()] ?? 999;
+    return rankA - rankB;
+  });
+}
+
 const SHARED_STYLES = `
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
@@ -99,7 +117,8 @@ function buildInvoiceHTML(order: Order, settings: SettingsMap, width: '80mm' | '
   const cls = width === '58mm' ? 'w58' : 'w80';
   const fontSize = width === '58mm' ? '9px' : '11px';
 
-  const itemsHTML = order.items.map((it) => {
+  const sortedItems = sortReceiptItems(order.items);
+  const itemsHTML = sortedItems.map((it) => {
     const modsLines = (it.modifiers || [])
       .map((m) => `<div>+ ${ESC(m.name)}${m.price_delta > 0 ? ` (${fmtRp(m.price_delta)})` : ''}</div>`)
       .join('');
@@ -175,9 +194,6 @@ function buildInvoiceHTML(order: Order, settings: SettingsMap, width: '80mm' | '
   <div class="row"><span class="label">Diterima</span><span class="value">${fmtRp(order.cash_received)}</span></div>
   <div class="row bold"><span class="label">Kembalian</span><span class="value">${fmtRp(order.cash_change)}</span></div>
   ` : ''}
-  ${order.payment_method === 'qris' && order.qris_ref ? `
-  <div class="row"><span class="label">Ref QRIS</span><span class="value">${ESC(order.qris_ref)}</span></div>
-  ` : ''}
 
   ${order.notes ? `<hr class="sep"><div class="small"><i>Catatan: ${ESC(order.notes)}</i></div>` : ''}
 
@@ -195,7 +211,8 @@ function buildKitchenHTML(order: Order, width: '80mm' | '58mm'): string {
   const cls = width === '58mm' ? 'w58' : 'w80';
   const fontSize = width === '58mm' ? '10px' : '12px';
 
-  const itemsHTML = order.items.map((it) => {
+  const sortedItems = sortReceiptItems(order.items);
+  const itemsHTML = sortedItems.map((it) => {
     const modsLines = (it.modifiers || [])
       .map((m) => `<div style="padding-left:4mm; font-size:${width === '58mm' ? '10px' : '11px'};">• ${ESC(m.name)}</div>`)
       .join('');
